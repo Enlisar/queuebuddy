@@ -290,7 +290,10 @@ export default function UserQueue({ queueId }: UserQueueProps) {
       return;
     }
 
-    await supabase.from('queue_members').delete().eq('id', myMember.id);
+    await supabase
+      .from('queue_members')
+      .update({ status: 'skipped' })
+      .eq('id', myMember.id);
 
     localStorage.removeItem(`queue-member-${queueId}`);
     setMyMember(null);
@@ -535,10 +538,6 @@ export default function UserQueue({ queueId }: UserQueueProps) {
             <X className="w-5 h-5" />
             Leave Queue
           </button>
-        </div>
-
-        <div className="mt-6 pt-6 border-t border-slate-200 text-center">
-          <p className="text-sm text-slate-500">Updates in real-time</p>
         </div>
       </div>
     </div>
