@@ -19,14 +19,20 @@ export default function UserQueue({ queueId }: UserQueueProps) {
   const subscriptionsRef = useRef<RealtimeChannel[]>([]);
   const myMemberIdRef = useRef<string | null>(null);
   const memberPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const queuePollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     loadQueue();
+    loadAllMembers();
     checkExistingMembership();
     subscribeToUpdates();
 
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
+      if (queuePollRef.current) {
+        clearInterval(queuePollRef.current);
+        queuePollRef.current = null;
+      }
       if (memberPollRef.current) {
         clearInterval(memberPollRef.current);
         memberPollRef.current = null;
@@ -49,6 +55,38 @@ export default function UserQueue({ queueId }: UserQueueProps) {
   useEffect(() => {
     myMemberIdRef.current = myMember?.id ?? null;
   }, [myMember?.id]);
+
+  useEffect(() => {
+    if (!myMember) {
+      setWaitingAhead(0);
+      return;
+    }
+
+    const ahead = allMembers.filter(
+      (m) => m.status === 'waiting' && m.queue_number < myMember.queue_number
+    ).length;
+    setWaitingAhead(ahead);
+  }, [allMembers, myMember]);
+
+  useEffect(() => {
+    if (queuePollRef.current) {
+      clearInterval(queuePollRef.current);
+      queuePollRef.current = null;
+    }
+
+    // Fallback queue sync in case realtime updates are delayed/missed.
+    queuePollRef.current = setInterval(() => {
+      loadQueue();
+      loadAllMembers();
+    }, 1000);
+
+    return () => {
+      if (queuePollRef.current) {
+        clearInterval(queuePollRef.current);
+        queuePollRef.current = null;
+      }
+    };
+  }, [queueId]);
 
   useEffect(() => {
     if (memberPollRef.current) {
@@ -105,9 +143,6 @@ export default function UserQueue({ queueId }: UserQueueProps) {
 
     if (!error && data) {
       setAllMembers(data);
-      if (myMember) {
-        calculateWaitingAhead(myMember.queue_number, data);
-      }
     }
   }
 
@@ -128,14 +163,6 @@ export default function UserQueue({ queueId }: UserQueueProps) {
         setTimeRemaining(240);
       }
     }
-  }
-
-  function calculateWaitingAhead(myQueueNumber: number, members?: QueueMember[]) {
-    const data = members || allMembers;
-    const ahead = data.filter(
-      (m) => m.status === 'waiting' && m.queue_number < myQueueNumber
-    ).length;
-    setWaitingAhead(ahead);
   }
 
   function startTimer() {
